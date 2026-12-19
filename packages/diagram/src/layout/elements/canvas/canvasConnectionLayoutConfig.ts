@@ -8,12 +8,13 @@ import {
     CanvasLineSegment,
     CanvasAxisAlignedSegment
 } from "@hylimo/diagram-common";
-import { canvasPointType, elementType } from "../../../module/base/types.js";
+import { canvasPointType, elementType, layoutSemanticsType } from "../../../module/base/types.js";
 import type { LayoutElement, SizeConstraints } from "../../layoutElement.js";
 import { ContentCardinality } from "../../layoutElement.js";
 import type { Layout } from "../../engine/layout.js";
 import { extractStrokeStyleAttributes, strokeStyleAttributes } from "../attributes.js";
 import { EditableCanvasContentLayoutConfig } from "./editableCanvasContentLayoutConfig.js";
+import { extractCanvasConnectionLayoutSemantics } from "../../semantics.js";
 
 /**
  * Type for start and end marker
@@ -45,6 +46,11 @@ export class CanvasConnectionLayoutConfig extends EditableCanvasContentLayoutCon
                     name: "start",
                     description: "The start point",
                     type: canvasPointType
+                },
+                {
+                    name: "_layoutSemantics",
+                    description: "internal layout classification",
+                    type: optional(layoutSemanticsType)
                 }
             ],
             [...strokeStyleAttributes],
@@ -69,6 +75,7 @@ export class CanvasConnectionLayoutConfig extends EditableCanvasContentLayoutCon
         const result: CanvasConnection = {
             id,
             type: CanvasConnection.TYPE,
+            layoutSemantics: extractCanvasConnectionLayoutSemantics(layout, element),
             start,
             children: contents
                 .filter((content) => content.layoutConfig.type != Marker.TYPE)

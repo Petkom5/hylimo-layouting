@@ -23,6 +23,7 @@ export const packageModule = ContentModule.create(
     
                     packageElement = canvasElement(
                         class = list("package-element"),
+                        _layoutSemantics = [role = "node", isContainer = true],
                         contents = list(
                             shape(
                                 shape = scope.defaultShapes.rect,

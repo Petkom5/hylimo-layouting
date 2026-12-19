@@ -2,7 +2,7 @@ import type { FullObject, ExecutableAbstractFunctionExpression } from "@hylimo/c
 import { finiteNumberType, optional, fun, objectToList } from "@hylimo/core";
 import type { Size, Point, Element } from "@hylimo/diagram-common";
 import { CanvasElement, DefaultEditTypes } from "@hylimo/diagram-common";
-import { canvasPointType, simpleElementType } from "../../../module/base/types.js";
+import { canvasPointType, layoutSemanticsType, simpleElementType } from "../../../module/base/types.js";
 import type { LayoutElement, SizeConstraints } from "../../layoutElement.js";
 import {
     addPadding,
@@ -23,6 +23,7 @@ import {
 } from "../attributes.js";
 import { EditableCanvasContentLayoutConfig } from "./editableCanvasContentLayoutConfig.js";
 import { getContentLayoutConfig } from "../layout/contentLayout.js";
+import { extractCanvasElementLayoutSemantics } from "../../semantics.js";
 
 /**
  * Layout config for canvas element
@@ -39,6 +40,11 @@ export class CanvasElementLayoutConfig extends EditableCanvasContentLayoutConfig
                     name: "pos",
                     description: "the position of the canvasElement",
                     type: optional(canvasPointType)
+                },
+                {
+                    name: "_layoutSemantics",
+                    description: "internal layout classification",
+                    type: optional(layoutSemanticsType)
                 }
             ],
             [
@@ -102,6 +108,7 @@ export class CanvasElementLayoutConfig extends EditableCanvasContentLayoutConfig
         const result: CanvasElement = {
             id,
             type: CanvasElement.TYPE,
+            layoutSemantics: extractCanvasElementLayoutSemantics(layout, element),
             ...size,
             dx,
             dy,

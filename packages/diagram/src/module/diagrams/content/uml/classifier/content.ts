@@ -11,6 +11,7 @@ export const contentModule = ContentModule.create(
         scope.internal.contentContentHandler = [
             {
                 scope.internal.createCanvasScope(args.canvasScope, args.callScope)
+                args.element._layoutSemantics = [role = "node", isContainer = true]
             },
             {
                 this.innerContents = args.callScope.contents
