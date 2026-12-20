@@ -2,12 +2,17 @@ import type { Line } from "../../../line/model/line.js";
 import type { Element } from "../base/element.js";
 import type { SizedElement } from "../base/sizedElement.js";
 import type { EditableCanvasContent } from "./editableCanvasContent.js";
+import type { CanvasElementLayoutSemantics } from "./layoutSemantics.js";
 
 /**
  * Moveable and resizeable element in a canvas
  */
 export interface CanvasElement extends SizedElement, EditableCanvasContent {
     type: typeof CanvasElement.TYPE;
+    /**
+     * Diagram-independent layout role and relationships for this element
+     */
+    layoutSemantics?: CanvasElementLayoutSemantics;
     /**
      * The id of the CanvasPoint which is used as start
      */

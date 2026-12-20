@@ -1,5 +1,5 @@
 import type { Type } from "@hylimo/core";
-import { listType, literal, namedType, objectType, or, stringType } from "@hylimo/core";
+import { booleanType, listType, literal, namedType, objectType, optional, or, stringType } from "@hylimo/core";
 import {
     AbsolutePoint,
     Canvas,
@@ -40,6 +40,19 @@ export const canvasContentType = elementType(
     AbsolutePoint.TYPE,
     RelativePoint.TYPE,
     LinePoint.TYPE
+);
+
+/**
+ * Internal semantic classification copied from a SyncScript canvas object to its rendered element.
+ */
+export const layoutSemanticsType = objectType(
+    new Map([
+        ["role", or(literal("node"), literal("attachment"), literal("label"), literal("edge"), literal("guide"))],
+        ["isContainer", optional(booleanType)],
+        ["owner", optional(canvasContentType)],
+        ["placement", optional(or(literal("inside"), literal("border"), literal("outside")))],
+        ["relation", optional(stringType)]
+    ])
 );
 
 /**

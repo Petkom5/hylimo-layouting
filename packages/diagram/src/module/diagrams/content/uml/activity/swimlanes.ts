@@ -103,6 +103,7 @@ export const swimlanesModule = ContentModule.create(
                         ),
                         class = list("lane-element")
                     )
+                    laneElement._layoutSemantics = [role = "node", isContainer = true]
 
                     if(previousLane != null) {
                         laneElement.pos = canvasScope.lpos(previousLane, orientation.stackAt)
@@ -121,6 +122,11 @@ export const swimlanesModule = ContentModule.create(
                             canvasScope,
                             lineType = "line"
                         )
+                        previousLane.separator._layoutSemantics = [
+                            role = "guide",
+                            owner = previousLane,
+                            relation = "lane-separator"
+                        ]
                     }
                     previousLane = laneElement
 
@@ -155,6 +161,7 @@ export const swimlanesModule = ContentModule.create(
                         ),
                         class = list("swimlanes-element")
                     )
+                    swimlanesElement._layoutSemantics = [role = "node", isContainer = true]
 
                     callback.callWithScope(swimlanesScope)
                     scope.internal.registerCanvasElement(swimlanesElement, args, args.self)

@@ -29,6 +29,7 @@ export const subjectModule = ContentModule.create(
 
                     subjectElement = canvasElement(
                         class = list("subject-element"),
+                        _layoutSemantics = [role = "node", isContainer = true],
                         contents = list(
                             shape(
                                 shape = scope.defaultShapes.rect,

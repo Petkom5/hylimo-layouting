@@ -3,6 +3,7 @@ import type { StrokedElement } from "../base/strokedElement.js";
 import { CanvasLineSegment } from "./canvasLineSegment.js";
 import { CanvasBezierSegment } from "./canvasBezierSegment.js";
 import type { EditableCanvasContent } from "./editableCanvasContent.js";
+import type { CanvasConnectionLayoutSemantics } from "./layoutSemantics.js";
 
 /**
  * Connection on a Canvas with an arbitrary amount of segments
@@ -10,6 +11,10 @@ import type { EditableCanvasContent } from "./editableCanvasContent.js";
  */
 export interface CanvasConnection extends StrokedElement, EditableCanvasContent {
     type: typeof CanvasConnection.TYPE;
+    /**
+     * Diagram-independent layout role and relationships for this connection
+     */
+    layoutSemantics?: CanvasConnectionLayoutSemantics;
     /**
      * The id of the start point
      */

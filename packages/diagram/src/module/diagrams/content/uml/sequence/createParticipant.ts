@@ -113,6 +113,11 @@ export const createParticipantMoule = ContentModule.create(
                                 scope,
                                 lineType = "line"
                             )
+                            participantElement.lifeline._layoutSemantics = [
+                                role = "guide",
+                                owner = participantElement,
+                                relation = "lifeline"
+                            ]
                             participantElement.activeActivityIndicators = list()
 
                             scope.internal.sequenceDiagramParticipants += participantElement
