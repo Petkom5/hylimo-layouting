@@ -14,6 +14,8 @@ export * from "./font/convertFontToCssStyle.js";
 export * from "./font/fontConfig.js";
 export * from "./font/fontData.js";
 export * from "./layout/baseLayoutedDiagram.js";
+export * from "./layout/graph/extractLayoutGraph.js";
+export * from "./layout/graph/layoutGraph.js";
 export * from "./line/engine/arcSegmentEngine.js";
 export * from "./line/engine/bezierSegmentEngine.js";
 export * from "./line/engine/conicProjection.js";
