@@ -43,6 +43,19 @@ export * from "./layout/font/subsetCollector.js";
 export * from "./layout/font/subsetFont.js";
 export * from "./layout/font/textLayouter.js";
 export * from "./layout/diagramLayoutResult.js";
+export { extractLayoutGraph } from "@hylimo/diagram-common";
+export type {
+    LayoutGraph,
+    LayoutGraphAttachment,
+    LayoutGraphConnection,
+    LayoutGraphEdge,
+    LayoutGraphEndpoint,
+    LayoutGraphGeometry,
+    LayoutGraphGuide,
+    LayoutGraphLabel,
+    LayoutGraphNode,
+    LayoutGraphRoute
+} from "@hylimo/diagram-common";
 export * from "./layout/layoutElement.js";
 export * from "./layout/layouts.js";
 export * from "./module/base/diagramModule.js";

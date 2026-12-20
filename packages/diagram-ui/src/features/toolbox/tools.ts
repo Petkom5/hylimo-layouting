@@ -71,7 +71,7 @@ export const toolboxTools: ToolboxTool[] = [
         id: ToolboxToolType.AUTOLAYOUT,
         icon: () => WandSparkles,
         title: "Auto Layout",
-        action: (context) => enableTool(context, ToolboxToolType.AUTOLAYOUT)
+        action: (context) => context.generateLayoutGraph()
     }
 ];
 

@@ -97,9 +97,35 @@ function generateToolboxDetails(context: Toolbox): VNode {
     } else if (tool === ToolboxToolType.CONNECT) {
         details = generateToolboxConnectDetails(context);
     } else if (tool === ToolboxToolType.AUTOLAYOUT) {
-        // TODO
+        details = generateAutoLayoutDetails(context);
     }
     return h("div.toolbox-details", details);
+}
+
+/**
+ * Generates the graph summary shown after requesting auto layout.
+ *
+ * @param context The toolbox context
+ * @returns The graph summary or extraction error
+ */
+function generateAutoLayoutDetails(context: Toolbox): VNode[] {
+    if (context.layoutGraphError != undefined) {
+        return [h("div.toolbox-details-header", "Graph extraction failed"), h("div.group", context.layoutGraphError)];
+    }
+    const graph = context.layoutGraph;
+    if (graph == undefined) {
+        return [h("div.toolbox-details-header", "Auto Layout"), h("div.group", "No graph has been generated yet.")];
+    }
+    return [
+        h("div.toolbox-details-header", "Graph generated (layout not applied)"),
+        h("div.group", [
+            h("div", `Nodes: ${graph.nodes.length}`),
+            h("div", `Edges: ${graph.edges.length}`),
+            h("div", `Attachments: ${graph.attachments.length}`),
+            h("div", `Labels: ${graph.labels.length}`),
+            h("div", `Guides: ${graph.guides.length}`)
+        ])
+    ];
 }
 
 /**
