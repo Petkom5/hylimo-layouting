@@ -1,19 +1,12 @@
-import type { BaseLayoutedDiagram, CanvasConnectionSegment, Element, Point } from "@hylimo/diagram-common";
-import {
-    CanvasConnection,
-    CanvasElement,
-    CanvasLayoutEngine,
-    LineEngine,
-    LinePoint,
-    RelativePoint
-} from "@hylimo/diagram-common";
-import { compose, rotateDEG, translate } from "transformation-matrix";
+import type { BaseLayoutedDiagram, CanvasConnectionSegment, Element } from "@hylimo/diagram-common";
+import { CanvasConnection, CanvasElement, CanvasLayoutEngine, LinePoint, RelativePoint } from "@hylimo/diagram-common";
 import type { LayoutEdge, LayoutGraph, LayoutNode } from "./types.js";
 
 export * from "./algorithms/dagreLayout.js";
 export * from "./algorithms/elkLayout.js";
 export * from "./algorithms/graphvizLayout.js";
 export * from "./algorithms/webcolaLayout.js";
+export * from "./connectionPath.js";
 export * from "./postProcess.js";
 export * from "./registry.js";
 export * from "./types.js";
@@ -127,32 +120,4 @@ function resolveEndpointNodeId(
                     : undefined;
     }
     return undefined;
-}
-
-/**
- * Formats waypoints into a HyLiMo `over` path expression using the source/target element outlines.
- */
-export function formatConnectionPath(
-    waypoints: Point[],
-    source: CanvasElement,
-    sourceTopLeft: Point,
-    target: CanvasElement,
-    targetTopLeft: Point,
-    roundCoord: (value: number) => number = Math.round
-): string | undefined {
-    if (waypoints.length < 2) {
-        return undefined;
-    }
-    const project = (point: Point, el: CanvasElement, topLeft: Point): number => {
-        const transform = compose(translate(topLeft.x - el.dx, topLeft.y - el.dy), rotateDEG(el.rotation));
-        const pos = LineEngine.DEFAULT.projectPoint(point, { line: el.outline, transform }, 0).pos;
-        return (Math.round(pos * 1000) / 1000) % 1;
-    };
-    const startPos = project(waypoints[0], source, sourceTopLeft);
-    const endPos = project(waypoints[waypoints.length - 1], target, targetTopLeft);
-    const bends = waypoints
-        .slice(1, -1)
-        .map((p) => `.line(apos(${roundCoord(p.x)}, ${roundCoord(p.y)}))`)
-        .join("");
-    return `start(${startPos})${bends}.line(end(${endPos}))`;
 }
