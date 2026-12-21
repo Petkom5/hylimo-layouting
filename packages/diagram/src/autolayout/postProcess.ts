@@ -139,7 +139,7 @@ export function centerLayoutResultAroundOrigin(
     result: LayoutResult,
     nodeSizes?: ReadonlyMap<string, { width: number; height: number }>
 ): void {
-    if (graph.nodes.some((node) => node.pinned)) {
+    if (graph.nodes.some((node) => !node.isVirtual && node.pinned)) {
         return;
     }
     const topLevelNodes = graph.nodes.filter((node) => node.parentId == undefined);

@@ -3,6 +3,7 @@ import {
     ConnectionToolboxEdit,
     extractLayoutGraph,
     formatConnectionPath,
+    formatInterfaceConnectionPath,
     getLayoutAlgorithm,
     type LayoutAttachment,
     type LayoutNode,
@@ -11,6 +12,7 @@ import {
 import {
     AbsolutePoint,
     type BaseLayoutedDiagram,
+    CanvasConnection,
     CanvasElement,
     DefaultEditTypes,
     LinePoint,
@@ -49,10 +51,10 @@ export async function computeAutoLayoutEdits(
 
     const plannedMoves: { nodeId: string; editTargetId: string; netDx: number; netDy: number }[] = [];
     const plannedById = new Map<string, { netDx: number; netDy: number }>();
-    const usedRanges = new Set<string>();
+    const usedEditRanges: [number, number][] = [];
 
     for (const node of graph.nodes) {
-        if (targetIds != undefined && !targetIds.has(node.id)) {
+        if (node.isVirtual || (targetIds != undefined && !targetIds.has(node.id))) {
             continue;
         }
         const targetPos = nodePositions.get(node.id);
@@ -70,11 +72,13 @@ export async function computeAutoLayoutEdits(
         if (moveXSpec == undefined || moveYSpec == undefined || plannedById.has(editTarget.id)) {
             continue;
         }
-        const rangeKey = `${moveXSpec.range[0]}:${moveXSpec.range[1]}`;
-        if (usedRanges.has(rangeKey)) {
+        if (overlapsAnyRange(usedEditRanges, moveXSpec.range) || overlapsAnyRange(usedEditRanges, moveYSpec.range)) {
             continue;
         }
-        usedRanges.add(rangeKey);
+        usedEditRanges.push(moveXSpec.range);
+        if (moveYSpec.range[0] !== moveXSpec.range[0] || moveYSpec.range[1] !== moveXSpec.range[1]) {
+            usedEditRanges.push(moveYSpec.range);
+        }
         const planned = {
             nodeId: node.id,
             editTargetId: editTarget.id,
@@ -130,9 +134,41 @@ export async function computeAutoLayoutEdits(
         }
     }
 
+    const nodeMap = new Map<string, LayoutNode>(graph.nodes.map((n) => [n.id, n]));
+    const absPositions = computeGlobalNodePositions(graph, nodePositions);
     const attachmentMap = new Map<string, LayoutAttachment>((graph.attachments ?? []).map((att) => [att.id, att]));
+
+    const resolveEndpoint = (
+        nodeId: string,
+        attachmentId: string | undefined
+    ): { element: CanvasElement; absPos: Point } | undefined => {
+        const ownerAbs = absPositions.get(nodeId) ?? Point.ORIGIN;
+        if (attachmentId != undefined) {
+            const attachment = attachmentMap.get(attachmentId);
+            const attEl = diagram.elementLookup[attachmentId];
+            const ownerNode = nodeMap.get(nodeId);
+            if (attachment != undefined && attEl != undefined && CanvasElement.isCanvasElement(attEl)) {
+                const relPos = attachmentPositions?.get(attachmentId);
+                const absPos =
+                    relPos != undefined
+                        ? { x: ownerAbs.x + relPos.x, y: ownerAbs.y + relPos.y }
+                        : ownerNode != undefined
+                          ? {
+                                x: ownerAbs.x + (attachment.x - ownerNode.x),
+                                y: ownerAbs.y + (attachment.y - ownerNode.y)
+                            }
+                          : ownerAbs;
+                return { element: attEl, absPos };
+            }
+        }
+        const nodeEl = diagram.elementLookup[nodeId];
+        if (nodeEl != undefined && CanvasElement.isCanvasElement(nodeEl)) {
+            return { element: nodeEl, absPos: ownerAbs };
+        }
+        return undefined;
+    };
+
     if (attachmentPositions != undefined) {
-        const usedLposRanges = new Set<string>();
         for (const attachment of graph.attachments ?? []) {
             if (targetIds != undefined && !targetIds.has(attachment.id) && !targetIds.has(attachment.ownerId)) {
                 continue;
@@ -155,18 +191,14 @@ export async function computeAutoLayoutEdits(
                 continue;
             }
             const movePosSpec = posEl.edits[DefaultEditTypes.MOVE_LPOS_POS];
-            if (movePosSpec == undefined) {
-                continue;
-            }
-            const rangeKey = `${movePosSpec.range[0]}:${movePosSpec.range[1]}`;
-            if (usedLposRanges.has(rangeKey)) {
+            if (movePosSpec == undefined || overlapsAnyRange(usedEditRanges, movePosSpec.range)) {
                 continue;
             }
             const center: Point = { x: relPos.x + attachment.width / 2, y: relPos.y + attachment.height / 2 };
             const rawPos = projectPointOntoElementOutline(center, ownerEl, Point.ORIGIN);
             const newPos = SharedSettings.roundToLinePointPosPrecision(settings, rawPos) % 1;
             if (posEl.segment != undefined || Math.abs(newPos - posEl.pos) > 1e-4) {
-                usedLposRanges.add(rangeKey);
+                usedEditRanges.push(movePosSpec.range);
                 edits.push({
                     types: [DefaultEditTypes.MOVE_LPOS_POS],
                     elements: [posEl.id],
@@ -176,41 +208,61 @@ export async function computeAutoLayoutEdits(
         }
     }
 
-    if (routeEdges && edgeWaypoints != undefined) {
-        const nodeMap = new Map<string, LayoutNode>(graph.nodes.map((n) => [n.id, n]));
-        const absPositions = computeGlobalNodePositions(graph, nodePositions);
-
-        const resolveEndpoint = (
-            nodeId: string,
-            attachmentId: string | undefined
-        ): { element: CanvasElement; absPos: Point } | undefined => {
-            const ownerAbs = absPositions.get(nodeId) ?? Point.ORIGIN;
-            if (attachmentId != undefined) {
-                const attachment = attachmentMap.get(attachmentId);
-                const attEl = diagram.elementLookup[attachmentId];
-                const ownerNode = nodeMap.get(nodeId);
-                if (attachment != undefined && attEl != undefined && CanvasElement.isCanvasElement(attEl)) {
-                    const relPos = attachmentPositions?.get(attachmentId);
-                    const absPos =
-                        relPos != undefined
-                            ? { x: ownerAbs.x + relPos.x, y: ownerAbs.y + relPos.y }
-                            : ownerNode != undefined
-                              ? {
-                                    x: ownerAbs.x + (attachment.x - ownerNode.x),
-                                    y: ownerAbs.y + (attachment.y - ownerNode.y)
-                                }
-                              : ownerAbs;
-                    return { element: attEl, absPos };
-                }
-            }
-            const nodeEl = diagram.elementLookup[nodeId];
-            if (nodeEl != undefined && CanvasElement.isCanvasElement(nodeEl)) {
-                return { element: nodeEl, absPos: ownerAbs };
-            }
-            return undefined;
+    for (const iface of graph.interfaces ?? []) {
+        if (iface.virtualNodeId == undefined) {
+            continue;
+        }
+        if (
+            targetIds != undefined &&
+            !targetIds.has(iface.ownerId) &&
+            (iface.ownerAttachmentId == undefined || !targetIds.has(iface.ownerAttachmentId))
+        ) {
+            continue;
+        }
+        const virtualNode = nodeMap.get(iface.virtualNodeId);
+        const virtualAbs = absPositions.get(iface.virtualNodeId);
+        const connEl = diagram.elementLookup[iface.id];
+        if (
+            virtualNode == undefined ||
+            virtualAbs == undefined ||
+            connEl == undefined ||
+            !CanvasConnection.isCanvasConnection(connEl)
+        ) {
+            continue;
+        }
+        const startEl = diagram.elementLookup[connEl.start];
+        if (startEl == undefined || !LinePoint.isLinePoint(startEl)) {
+            continue;
+        }
+        const movePosSpec = startEl.edits[DefaultEditTypes.MOVE_LPOS_POS];
+        if (movePosSpec == undefined || overlapsAnyRange(usedEditRanges, movePosSpec.range)) {
+            continue;
+        }
+        const anchor = resolveEndpoint(iface.ownerId, iface.ownerAttachmentId);
+        if (anchor == undefined) {
+            continue;
+        }
+        const virtualCenter: Point = {
+            x: virtualAbs.x + virtualNode.width / 2,
+            y: virtualAbs.y + virtualNode.height / 2
         };
+        const rawPos = projectPointOntoElementOutline(
+            { x: virtualCenter.x - anchor.absPos.x, y: virtualCenter.y - anchor.absPos.y },
+            anchor.element,
+            Point.ORIGIN
+        );
+        const newPos = SharedSettings.roundToLinePointPosPrecision(settings, rawPos) % 1;
+        if (startEl.segment != undefined || Math.abs(newPos - startEl.pos) > 1e-4) {
+            usedEditRanges.push(movePosSpec.range);
+            edits.push({
+                types: [DefaultEditTypes.MOVE_LPOS_POS],
+                elements: [startEl.id],
+                values: { pos: newPos, dist: startEl.distance ?? 0 }
+            } satisfies MoveLposEdit);
+        }
+    }
 
-        const usedEdgeRanges = new Set<string>();
+    if (routeEdges && edgeWaypoints != undefined) {
         for (const edge of graph.edges) {
             if (
                 targetIds != undefined &&
@@ -224,21 +276,31 @@ export async function computeAutoLayoutEdits(
             const waypoints = edgeWaypoints.get(edge.id);
             const sourceNode = nodeMap.get(edge.sourceId);
             const targetNode = nodeMap.get(edge.targetId);
-            const sourceResolved = resolveEndpoint(edge.sourceId, edge.sourceAttachmentId);
-            const targetResolved = resolveEndpoint(edge.targetId, edge.targetAttachmentId);
             const setPathSpec = diagram.elementLookup[edge.id]?.edits[ConnectionToolboxEdit.SET_PATH];
             if (
                 waypoints == undefined ||
                 sourceNode == undefined ||
                 targetNode == undefined ||
-                sourceResolved == undefined ||
-                targetResolved == undefined ||
-                setPathSpec == undefined
+                setPathSpec == undefined ||
+                overlapsAnyRange(usedEditRanges, setPathSpec.range)
             ) {
                 continue;
             }
-            const rangeKey = `${setPathSpec.range[0]}:${setPathSpec.range[1]}`;
-            if (usedEdgeRanges.has(rangeKey)) {
+
+            if (edge.interfaceConnectionId != undefined) {
+                if (waypoints.length > 2) {
+                    const path = formatInterfaceConnectionPath(waypoints, round);
+                    if (path != undefined) {
+                        usedEditRanges.push(setPathSpec.range);
+                        edits.push({ types: [ConnectionToolboxEdit.SET_PATH], elements: [edge.id], values: { path } });
+                    }
+                }
+                continue;
+            }
+
+            const sourceResolved = resolveEndpoint(edge.sourceId, edge.sourceAttachmentId);
+            const targetResolved = resolveEndpoint(edge.targetId, edge.targetAttachmentId);
+            if (sourceResolved == undefined || targetResolved == undefined) {
                 continue;
             }
             const lca =
@@ -254,11 +316,18 @@ export async function computeAutoLayoutEdits(
                 round
             );
             if (path != undefined) {
-                usedEdgeRanges.add(rangeKey);
+                usedEditRanges.push(setPathSpec.range);
                 edits.push({ types: [ConnectionToolboxEdit.SET_PATH], elements: [edge.id], values: { path } });
             }
         }
     }
 
     return edits;
+}
+
+function overlapsAnyRange(usedRanges: readonly [number, number][], candidate: [number, number]): boolean {
+    return usedRanges.some(
+        ([start, end]) =>
+            (start < candidate[1] && candidate[0] < end) || (start === candidate[0] && end === candidate[1])
+    );
 }

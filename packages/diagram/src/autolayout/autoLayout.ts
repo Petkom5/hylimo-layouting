@@ -201,7 +201,135 @@ export function extractLayoutGraph(
         }
     }
 
+    expandInterfacesIntoGraph(nodes, edges, interfaces, labels);
+
     return { rootCanvasId, nodes, edges, attachments, labels, interfaces };
+}
+
+const DEFAULT_INTERFACE_MARKER_SIZE = 45;
+
+/**
+ * Expands connected `provided`/`required` interface pairs into virtual LayoutNodes and synthetic edges
+ * (`Consumer -> VirtualInterface -> Provider`) so all layout engines automatically lay out interface
+ * topology, 1:N consumers, port attachments, and space for the interface lollipop + label.
+ */
+function expandInterfacesIntoGraph(
+    nodes: LayoutNode[],
+    edges: LayoutEdge[],
+    interfaces: LayoutInterfaceConnection[],
+    labels: LayoutLabel[]
+): void {
+    const providedById = new Map<string, LayoutInterfaceConnection>();
+    for (const iface of interfaces) {
+        if (iface.kind === "provided") {
+            providedById.set(iface.id, iface);
+        }
+    }
+    if (providedById.size === 0) {
+        return;
+    }
+
+    const consumersByProvidedId = new Map<string, LayoutInterfaceConnection[]>();
+    for (const iface of interfaces) {
+        if (
+            iface.kind === "required" &&
+            iface.targetConnectionId != undefined &&
+            providedById.has(iface.targetConnectionId)
+        ) {
+            const list = consumersByProvidedId.get(iface.targetConnectionId) ?? [];
+            list.push(iface);
+            consumersByProvidedId.set(iface.targetConnectionId, list);
+        }
+    }
+    if (consumersByProvidedId.size === 0) {
+        return;
+    }
+
+    const nodeMap = new Map<string, LayoutNode>(nodes.map((n) => [n.id, n]));
+    const labelByOwnerId = new Map<string, LayoutLabel>();
+    for (const label of labels) {
+        if (label.ownerId != undefined && !labelByOwnerId.has(label.ownerId)) {
+            labelByOwnerId.set(label.ownerId, label);
+        }
+    }
+
+    for (const [providedId, consumers] of consumersByProvidedId.entries()) {
+        const provided = providedById.get(providedId)!;
+        const providerNode = nodeMap.get(provided.ownerId);
+        if (providerNode == undefined) {
+            continue;
+        }
+        const label = labelByOwnerId.get(provided.id);
+        const width = Math.max(DEFAULT_INTERFACE_MARKER_SIZE, label?.width ?? 0);
+        const height = 30 + (label != undefined ? label.height + 8 : 10);
+        const initX = label != undefined ? label.x : providerNode.x + providerNode.width / 2 - width / 2;
+        const initY = label != undefined ? label.y : providerNode.y + providerNode.height / 2 - height / 2;
+        const parentId = findCommonParentId([provided.ownerId, ...consumers.map((c) => c.ownerId)], nodeMap);
+        const virtualNodeId = `__interface_${provided.id}`;
+        provided.virtualNodeId = virtualNodeId;
+
+        const virtualNode: LayoutNode = {
+            id: virtualNodeId,
+            x: initX,
+            y: initY,
+            width,
+            height,
+            canvasId: provided.canvasId,
+            ...(parentId != undefined ? { parentId } : {}),
+            isVirtual: true
+        };
+        nodes.push(virtualNode);
+        nodeMap.set(virtualNodeId, virtualNode);
+
+        edges.push({
+            id: `__iface_prov_${provided.id}`,
+            sourceId: virtualNodeId,
+            targetId: provided.ownerId,
+            canvasId: provided.canvasId,
+            ...(provided.ownerAttachmentId != undefined ? { targetAttachmentId: provided.ownerAttachmentId } : {}),
+            interfaceConnectionId: provided.id
+        });
+
+        for (const req of consumers) {
+            req.virtualNodeId = virtualNodeId;
+            edges.push({
+                id: req.id,
+                sourceId: req.ownerId,
+                targetId: virtualNodeId,
+                canvasId: req.canvasId,
+                ...(req.ownerAttachmentId != undefined ? { sourceAttachmentId: req.ownerAttachmentId } : {}),
+                interfaceConnectionId: req.id
+            });
+        }
+    }
+}
+
+function findCommonParentId(nodeIds: string[], nodeMap: ReadonlyMap<string, LayoutNode>): string | undefined {
+    const ancestorChains = nodeIds.map((id) => {
+        const chain: string[] = [];
+        let current = nodeMap.get(id)?.parentId;
+        const visited = new Set<string>();
+        while (current != undefined && !visited.has(current)) {
+            visited.add(current);
+            chain.unshift(current);
+            current = nodeMap.get(current)?.parentId;
+        }
+        return chain;
+    });
+    if (ancestorChains.length === 0) {
+        return undefined;
+    }
+    let common: string | undefined;
+    const minLen = Math.min(...ancestorChains.map((c) => c.length));
+    for (let i = 0; i < minLen; i++) {
+        const candidate = ancestorChains[0][i];
+        if (ancestorChains.every((c) => c[i] === candidate)) {
+            common = candidate;
+        } else {
+            break;
+        }
+    }
+    return common;
 }
 
 function inferDirectOwnerId(posId: string | undefined, lookup: Record<string, Element>): string | undefined {
@@ -288,4 +416,22 @@ export function formatConnectionPath(
         .map((p) => `.line(apos(${roundCoord(p.x)}, ${roundCoord(p.y)}))`)
         .join("");
     return `start(${startPos})${bends}.line(end(${endPos}))`;
+}
+
+/**
+ * Formats waypoints into a HyLiMo `over` path expression for interface connections whose
+ * start and end points are pre-bound (no positional arguments passed to `start()` / `end()`).
+ */
+export function formatInterfaceConnectionPath(
+    waypoints: Point[],
+    roundCoord: (value: number) => number = Math.round
+): string | undefined {
+    if (waypoints.length < 2) {
+        return undefined;
+    }
+    const bends = waypoints
+        .slice(1, -1)
+        .map((p) => `.line(apos(${roundCoord(p.x)}, ${roundCoord(p.y)}))`)
+        .join("");
+    return `start()${bends}.line(end())`;
 }

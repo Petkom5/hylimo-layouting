@@ -17,6 +17,10 @@ export interface LayoutNode {
     parentId?: string;
     pinned?: boolean;
     isContainer?: boolean;
+    /**
+     * True for synthetic layout-only nodes (e.g. virtual interface nodes) that have no CanvasElement to move.
+     */
+    isVirtual?: boolean;
     classification?: LayoutClassification;
 }
 
@@ -50,6 +54,7 @@ export interface LayoutInterfaceConnection {
     targetNodeId?: string;
     targetAttachmentId?: string;
     targetConnectionId?: string;
+    virtualNodeId?: string;
     canvasId?: string;
 }
 
@@ -60,6 +65,7 @@ export interface LayoutEdge {
     canvasId?: string;
     sourceAttachmentId?: string;
     targetAttachmentId?: string;
+    interfaceConnectionId?: string;
     classification?: LayoutClassification;
 }
 
