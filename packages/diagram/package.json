@@ -1,6 +1,6 @@
 {
     "name": "@hylimo/diagram",
-    "version": "3.0.0-alpha.2",
+    "version": "3.0.0",
     "license": "MIT",
     "type": "module",
     "repository": {
@@ -24,19 +24,19 @@
         "build": "tsc"
     },
     "dependencies": {
+        "@hylimo/core": "^3.0.0",
+        "@hylimo/diagram-common": "^3.0.0",
+        "@hylimo/fonts": "^3.0.0",
+        "@hylimo/wasm-libs": "^3.0.0",
         "@dagrejs/dagre": "^3.1.5",
         "@hpcc-js/wasm-graphviz": "^1.32.1",
-        "@hylimo/core": "^3.0.0-alpha.2",
-        "@hylimo/diagram-common": "^3.0.0-alpha.2",
-        "@hylimo/fonts": "^3.0.0-alpha.2",
-        "@hylimo/wasm-libs": "^3.0.0-alpha.2",
+        "elkjs": "^0.12.1",
         "buffer": "^6.0.3",
         "dedent": "^1.7.2",
-        "elkjs": "^0.12.1",
-        "fontkit": "^3.0.0",
+        "fontkit": "^3.1.1",
         "linebreak": "^2.2.0",
         "p-limit": "^7.3.3",
-        "svgpath": "^2.7.0",
+        "svgpath": "^2.8.0",
         "transformation-matrix": "^3.1.0",
         "uuid": "^14.0.3",
         "webcola": "^3.4.0"

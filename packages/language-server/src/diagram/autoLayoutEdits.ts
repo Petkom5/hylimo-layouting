@@ -254,7 +254,7 @@ export async function computeAutoLayoutEdits(
                 sourceNode.parentId != undefined && sourceNode.parentId === targetNode.parentId
                     ? (absPositions.get(sourceNode.parentId) ?? Point.ORIGIN)
                     : Point.ORIGIN;
-           
+
             const sourceAbs = absPositions.get(sourceNode.id) ?? Point.ORIGIN;
             const targetAbs = absPositions.get(targetNode.id) ?? Point.ORIGIN;
             const sameParent = sourceNode.parentId === targetNode.parentId;

@@ -1,6 +1,6 @@
 {
     "name": "@hylimo/diagram-common",
-    "version": "3.0.0-alpha.2",
+    "version": "3.0.0",
     "license": "MIT",
     "type": "module",
     "repository": {
@@ -27,7 +27,7 @@
     "dependencies": {
         "bezier-js": "^6.1.4",
         "transformation-matrix": "^3.1.0",
-        "svgpath": "^2.7.0"
+        "svgpath": "^2.8.0"
     },
     "devDependencies": {
         "@types/bezier-js": "^4.1.3"
