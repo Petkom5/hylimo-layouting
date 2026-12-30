@@ -14,6 +14,8 @@ import { generateRequestId, SelectAction, SelectAllAction, SetModelAction, Updat
 import type { VNode } from "snabbdom";
 import { h } from "snabbdom";
 import {
+    type AutoLayoutAlgorithmDescriptor,
+    type AutoLayoutParams,
     CanvasConnection,
     CanvasElement,
     CanvasPoint,
@@ -23,6 +25,8 @@ import {
 } from "@hylimo/diagram-common";
 import type { ConnectionEdit, ToolboxEdit } from "@hylimo/diagram-protocol";
 import {
+    AutoLayoutAction,
+    AutoLayoutAlgorithmsRequestAction,
     DiagramErrorAction,
     EditorConfigUpdatedAction,
     ToolboxEditPredictionRequestAction,
@@ -138,6 +142,125 @@ export class Toolbox extends AbstractUIExtension implements IActionHandler, Conn
      * Cached rendered element previews.
      */
     elementPreviews: Map<string, VNode | undefined> = new Map();
+
+    /**
+     * Available auto-layout algorithm descriptors loaded from the language server
+     */
+    autoLayoutAlgorithms?: AutoLayoutAlgorithmDescriptor[];
+
+    /**
+     * Currently selected auto-layout algorithm ID
+     */
+    selectedAutoLayoutAlgorithm?: string;
+
+    /**
+     * Cached parameter values per auto-layout algorithm ID
+     */
+    autoLayoutParamsByAlgorithm: Map<string, AutoLayoutParams> = new Map();
+
+    /**
+     * Whether edges should be routed during auto-layout when supported by the algorithm
+     */
+    autoLayoutRouteEdges: boolean = true;
+
+    /**
+     * Key of the currently expanded auto-layout dropdown ("__algorithm__" or an option key), if any
+     */
+    openAutoLayoutSelectKey?: string;
+
+    /**
+     * Number of currently selected diagram elements
+     */
+    get selectedElementCount(): number {
+        return this.selectedElements.size;
+    }
+
+    /**
+     * Whether auto-layout algorithms are currently being fetched
+     */
+    private autoLayoutAlgorithmsLoading = false;
+
+    /**
+     * Ensures that available auto-layout algorithms have been loaded from the language server
+     */
+    ensureAutoLayoutAlgorithmsLoaded(): void {
+        if (this.autoLayoutAlgorithms != undefined || this.autoLayoutAlgorithmsLoading) {
+            return;
+        }
+        this.autoLayoutAlgorithmsLoading = true;
+        void (async () => {
+            try {
+                const request: AutoLayoutAlgorithmsRequestAction = {
+                    kind: AutoLayoutAlgorithmsRequestAction.KIND,
+                    requestId: generateRequestId()
+                };
+                const response = await this.actionDispatcher.request(request);
+                this.autoLayoutAlgorithms = response.algorithms;
+                if (
+                    this.selectedAutoLayoutAlgorithm == undefined ||
+                    !response.algorithms.some((a) => a.id === this.selectedAutoLayoutAlgorithm)
+                ) {
+                    this.selectedAutoLayoutAlgorithm = response.defaultAlgorithm;
+                }
+                this.update();
+            } catch {
+                // Allow retrying on the next open if loading fails
+            } finally {
+                this.autoLayoutAlgorithmsLoading = false;
+            }
+        })();
+    }
+
+    /**
+     * Gets or initializes the parameter map for the given algorithm descriptor
+     */
+    getAutoLayoutParams(descriptor: AutoLayoutAlgorithmDescriptor): AutoLayoutParams {
+        let params = this.autoLayoutParamsByAlgorithm.get(descriptor.id);
+        if (params == undefined) {
+            params = {};
+            for (const option of descriptor.options) {
+                params[option.key] = option.defaultValue;
+            }
+            this.autoLayoutParamsByAlgorithm.set(descriptor.id, params);
+        }
+        return params;
+    }
+
+    /**
+     * Returns the currently selected algorithm descriptor, if loaded
+     */
+    getSelectedAutoLayoutDescriptor(): AutoLayoutAlgorithmDescriptor | undefined {
+        if (this.autoLayoutAlgorithms == undefined || this.autoLayoutAlgorithms.length === 0) {
+            return undefined;
+        }
+        return (
+            this.autoLayoutAlgorithms.find((a) => a.id === this.selectedAutoLayoutAlgorithm) ??
+            this.autoLayoutAlgorithms[0]
+        );
+    }
+
+    /**
+     * Dispatches an AutoLayoutAction with the current options
+     */
+    triggerAutoLayout(): void {
+        const descriptor = this.getSelectedAutoLayoutDescriptor();
+        if (descriptor == undefined) {
+            return;
+        }
+        const elementIds = this.selectedElements.size > 0 ? [...this.selectedElements] : undefined;
+        const action: AutoLayoutAction = {
+            kind: AutoLayoutAction.KIND,
+            options: {
+                algorithm: descriptor.id,
+                params: { ...this.getAutoLayoutParams(descriptor) },
+                routeEdges: descriptor.supportsEdgeRouting ? this.autoLayoutRouteEdges : false
+            },
+            elementIds
+        };
+        this.openAutoLayoutSelectKey = undefined;
+        this.updateTool(ToolboxToolType.CURSOR, false);
+        void this.actionDispatcher.dispatch(action);
+    }
 
     /**
      * The scroll area of the item list in the details panel.
@@ -371,6 +494,14 @@ export class Toolbox extends AbstractUIExtension implements IActionHandler, Conn
         containerElement.appendChild(toolbox);
         containerElement.classList.add("hylimo");
         this.currentVNode = this.patcherProvider.patcher(toolbox, h("div"));
+        document.addEventListener("pointerdown", (event) => {
+            if (
+                this.toolState.toolType === ToolboxToolType.AUTOLAYOUT &&
+                !containerElement.contains(event.target as Node)
+            ) {
+                this.updateTool(ToolboxToolType.CURSOR, false);
+            }
+        });
     }
 
     /**
@@ -413,6 +544,11 @@ export class Toolbox extends AbstractUIExtension implements IActionHandler, Conn
         }
         this.toolState.toolType = tool;
         this.toolState.isLocked = locked;
+        if (tool === ToolboxToolType.AUTOLAYOUT) {
+            this.ensureAutoLayoutAlgorithmsLoaded();
+        } else {
+            this.openAutoLayoutSelectKey = undefined;
+        }
         this.update();
     }
 
@@ -711,7 +847,7 @@ export class Toolbox extends AbstractUIExtension implements IActionHandler, Conn
         } else if (tool === ToolboxToolType.CONNECT) {
             return this.getCurrentConnection(this.getConnectionEdits()) != undefined;
         } else if (tool === ToolboxToolType.AUTOLAYOUT) {
-            return false;
+            return this.isValid && this.currentRoot != undefined;
         }
         return true;
     }

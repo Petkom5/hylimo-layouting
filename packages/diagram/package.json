@@ -31,11 +31,15 @@
         "buffer": "^6.0.3",
         "dedent": "^1.7.2",
         "fontkit": "^3.1.1",
+        "@dagrejs/dagre": "^3.1.5",
+        "@hpcc-js/wasm-graphviz": "^1.32.1",
+        "elkjs": "^0.12.1",
         "linebreak": "^2.2.0",
         "p-limit": "^7.3.3",
         "svgpath": "^2.8.0",
         "transformation-matrix": "^3.1.0",
-        "uuid": "^14.0.3"
+        "uuid": "^14.0.3",
+        "webcola": "^3.4.0"
     },
     "devDependencies": {
         "@types/fontkit": "^2.0.9"

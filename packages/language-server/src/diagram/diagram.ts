@@ -9,12 +9,16 @@ import {
     type TextDocumentEdit
 } from "vscode-languageserver";
 import { TransactionManager } from "../edit/transactionManager.js";
+import { DEFAULT_LAYOUT_ALGORITHM_ID, getLayoutAlgorithmDescriptors } from "@hylimo/diagram";
 import type {
+    AutoLayoutAction,
+    AutoLayoutAlgorithmsRequestAction,
     NavigateToSourceAction,
     UpdateEditorConfigAction,
     ToolboxEditPredictionRequestAction
 } from "@hylimo/diagram-protocol";
 import {
+    AutoLayoutAlgorithmsResponseAction,
     DiagramErrorAction,
     UpdateEditorConfigNotification,
     PublishDocumentRevealNotification,
@@ -23,6 +27,7 @@ import {
 } from "@hylimo/diagram-protocol";
 import type { DiagramImplementation } from "./diagramImplementation.js";
 import { BaseLayoutedDiagram } from "@hylimo/diagram-common";
+import { computeAutoLayoutEdits } from "./autoLayoutEdits.js";
 import type { DiagramImplementationManager } from "./diagramImplementationManager.js";
 import { TransactionalEdit } from "../edit/edit/transactionalEdit.js";
 
@@ -231,6 +236,58 @@ export class Diagram {
             root,
             responseId: action.requestId
         };
+    }
+
+    /**
+     * Handles a request for available auto-layout algorithms and their option descriptors
+     *
+     * @param action the request action
+     * @returns the response action containing algorithm descriptors and the default algorithm ID
+     */
+    handleAutoLayoutAlgorithmsRequestAction(
+        action: AutoLayoutAlgorithmsRequestAction
+    ): AutoLayoutAlgorithmsResponseAction {
+        return {
+            kind: AutoLayoutAlgorithmsResponseAction.KIND,
+            algorithms: getLayoutAlgorithmDescriptors(),
+            defaultAlgorithm: DEFAULT_LAYOUT_ALGORITHM_ID,
+            responseId: action.requestId
+        };
+    }
+
+    /**
+     * Handles an auto-layout action by computing new node positions and applying them as a single transactional edit
+     *
+     * @param action the auto-layout action to handle
+     */
+    async handleAutoLayoutAction(action: AutoLayoutAction): Promise<void> {
+        try {
+            const currentDiagram = await this.getCurrentDiagram();
+            if (currentDiagram == undefined) {
+                return;
+            }
+            const edits = await computeAutoLayoutEdits(
+                currentDiagram,
+                action.options,
+                this.utils.config.settings,
+                action.elementIds
+            );
+            if (edits.length === 0) {
+                return;
+            }
+            const transactionalAction: TransactionalAction = {
+                kind: TransactionalAction.KIND,
+                transactionId: `autolayout-${Date.now()}`,
+                sequenceNumber: 0,
+                committed: true,
+                edits
+            };
+            const edit = new TransactionalEdit(transactionalAction, this, this.utils.editHandlerRegistry);
+            void this.applyEdit(await edit.applyAction(transactionalAction));
+        } catch (error) {
+            // oxlint-disable-next-line no-console
+            console.error("Auto-layout failed:", error);
+        }
     }
 
     /**

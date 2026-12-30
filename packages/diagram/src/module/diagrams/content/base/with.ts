@@ -188,6 +188,7 @@ export const withModule = ContentModule.create(
                             pos = self.canvasScope.lpos(self, pos, distance),
                             class = list("label-element")
                         )
+                        labelCanvasElement._layoutClassification = [type = "label", owner = self]
                         scope.internal.registerCanvasElement(labelCanvasElement, args, self.canvasScope)
                         labelCanvasElement.rotation = rotation
                         labelCanvasElement
@@ -213,6 +214,10 @@ export const withModule = ContentModule.create(
                     self.edits["${ConnectionToolboxEdit.CHANGE_TO_BEZIER}"] = createReplaceEdit(
                         result.over,
                         "'start(\${lastStartValue}).bezier(50, 50, end(\${lastEndValue}), -50, -50)'"
+                    )
+                    self.edits["${ConnectionToolboxEdit.SET_PATH}"] = createReplaceEdit(
+                        result.over,
+                        "path"
                     )
                 } {
                     if (self.contents.length == 1) {
@@ -251,6 +256,10 @@ export const withModule = ContentModule.create(
                         callback,
                         "'over = start(0).bezier(50, 50, end(0.5), -50, -50)'"
                     )
+                    self.edits["${ConnectionToolboxEdit.SET_PATH}"] = createAddEdit(
+                        callback,
+                        "'over = ' & path"
+                    )
                 }
                 self.edits["${ConnectionToolboxEdit.ADD_LABEL}"] = createAddEdit(
                     callback,
@@ -272,6 +281,7 @@ export const withModule = ContentModule.create(
                             pos = self.canvasScope.rpos(self, x, y),
                             class = list("label-element")
                         )
+                        labelCanvasElement._layoutClassification = [type = "label", owner = self]
                         scope.internal.registerCanvasElement(labelCanvasElement, args, self.canvasScope)
                         labelCanvasElement.rotation = rotation
                         labelCanvasElement
