@@ -7,6 +7,13 @@ import type {
     Point
 } from "@hylimo/diagram-common";
 
+export interface LayoutPadding {
+    top: number;
+    right: number;
+    bottom: number;
+    left: number;
+}
+
 export interface LayoutNode {
     id: string;
     x: number;
@@ -17,6 +24,7 @@ export interface LayoutNode {
     parentId?: string;
     pinned?: boolean;
     isContainer?: boolean;
+    containerPadding?: LayoutPadding;
     classification?: LayoutClassification;
 }
 

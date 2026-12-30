@@ -19,7 +19,8 @@ import type {
     LayoutGraph,
     LayoutInterfaceConnection,
     LayoutLabel,
-    LayoutNode
+    LayoutNode,
+    LayoutPadding
 } from "./types.js";
 
 export * from "./algorithms/dagreLayout.js";
@@ -154,6 +155,15 @@ export function extractLayoutGraph(
     const containerIds = new Set(nodes.map((node) => node.parentId).filter((id): id is string => id != undefined));
     for (const node of nodes) {
         node.isContainer = containerIds.has(node.id);
+        if (node.isContainer) {
+            const element = diagram.elementLookup[node.id];
+            if (element != undefined && CanvasElement.isCanvasElement(element)) {
+                const containerPadding = extractContainerPadding(element);
+                if (containerPadding != undefined) {
+                    node.containerPadding = containerPadding;
+                }
+            }
+        }
     }
 
     const edges: LayoutEdge[] = [];
@@ -203,6 +213,38 @@ export function extractLayoutGraph(
     }
 
     return { rootCanvasId, nodes, edges, attachments, labels, interfaces };
+}
+
+/**
+ * Measures the inset of a container element's inner Canvas relative to the container's top-left corner.
+ */
+function extractContainerPadding(container: CanvasElement): LayoutPadding | undefined {
+    const innerCanvas = findInnerCanvas(container);
+    if (innerCanvas == undefined) {
+        return undefined;
+    }
+    const left = Math.max(0, innerCanvas.x - container.dx);
+    const top = Math.max(0, innerCanvas.y - container.dy);
+    const hasInnerSize = innerCanvas.width > 0 && innerCanvas.height > 0;
+    const right = hasInnerSize ? Math.max(0, container.width - (left + innerCanvas.width)) : left;
+    const bottom = hasInnerSize ? Math.max(0, container.height - (top + innerCanvas.height)) : left;
+    return { top, right, bottom, left };
+}
+
+function findInnerCanvas(element: Element): Canvas | undefined {
+    for (const child of element.children) {
+        if (Canvas.isCanvas(child)) {
+            return child;
+        }
+        if (CanvasElement.isCanvasElement(child) || CanvasConnection.isCanvasConnection(child)) {
+            continue;
+        }
+        const nested = findInnerCanvas(child);
+        if (nested != undefined) {
+            return nested;
+        }
+    }
+    return undefined;
 }
 
 function inferDirectOwnerId(posId: string | undefined, lookup: Record<string, Element>): string | undefined {

@@ -7,7 +7,7 @@ import type {
 } from "@hylimo/diagram-common";
 import type { ELK, ElkExtendedEdge, ElkNode, ElkPort } from "elkjs/lib/elk-api.js";
 import { centerLayoutResultAroundOrigin, computeFallbackAttachmentPositions } from "../postProcess.js";
-import type { LayoutAlgorithm, LayoutContext, LayoutGraph, LayoutResult } from "../types.js";
+import type { LayoutAlgorithm, LayoutContext, LayoutGraph, LayoutPadding, LayoutResult } from "../types.js";
 
 type ElkConstructor = new () => ELK;
 
@@ -52,6 +52,11 @@ function spacingOption(key: string, label: string, defaultValue: number): AutoLa
 
 const NODE_SPACING_OPTION = spacingOption("nodeSpacing", "Node Spacing", 60);
 const LAYER_SPACING_OPTION = spacingOption("layerSpacing", "Layer Spacing", 80);
+const DEFAULT_CONTAINER_PADDING: LayoutPadding = { top: 40, right: 20, bottom: 20, left: 20 };
+
+function formatElkPadding(padding: LayoutPadding): string {
+    return `[top=${padding.top},left=${padding.left},bottom=${padding.bottom},right=${padding.right}]`;
+}
 
 function elkAlgorithm(elkName: string, label: string, options: AutoLayoutOptionDefinition[]): ElkLayoutAlgorithm {
     return new ElkLayoutAlgorithm(
@@ -100,6 +105,10 @@ export class ElkLayoutAlgorithm implements LayoutAlgorithm {
     }
 
     private toElkGraph(graph: LayoutGraph, params?: AutoLayoutParams): ElkNode {
+        const direction = typeof params?.direction === "string" ? params.direction : "DOWN";
+        const nodeSpacing = typeof params?.nodeSpacing === "number" ? params.nodeSpacing : 60;
+        const layerSpacing = typeof params?.layerSpacing === "number" ? params.layerSpacing : 80;
+
         const elkNodes = new Map<string, ElkNode>(
             graph.nodes.map((node) => [
                 node.id,
@@ -118,6 +127,25 @@ export class ElkLayoutAlgorithm implements LayoutAlgorithm {
             const elkNode = elkNodes.get(node.id)!;
             const parent = node.parentId != undefined ? elkNodes.get(node.parentId) : undefined;
             (parent?.children ?? children).push(elkNode);
+        }
+        const transposeContainerMinimum =
+            this.elkAlgorithmName === "layered" && (direction === "DOWN" || direction === "UP");
+        for (const node of graph.nodes) {
+            const elkNode = elkNodes.get(node.id)!;
+            if ((elkNode.children?.length ?? 0) > 0) {
+                const width = Math.max(node.width, 1);
+                const height = Math.max(node.height, 1);
+                const padding = node.containerPadding ?? DEFAULT_CONTAINER_PADDING;
+                elkNode.layoutOptions = {
+                    ...elkNode.layoutOptions,
+                    "elk.padding": formatElkPadding(padding),
+                    "elk.nodeSize.constraints": "MINIMUM_SIZE",
+                    "elk.nodeSize.options": "[]",
+                    "elk.nodeSize.minimum": transposeContainerMinimum
+                        ? `(${height}, ${width})`
+                        : `(${width}, ${height})`
+                };
+            }
         }
         const validPortIds = new Set<string>();
         if (this.elkAlgorithmName === "layered") {
@@ -157,9 +185,6 @@ export class ElkLayoutAlgorithm implements LayoutAlgorithm {
                     : edge.targetId
             ]
         }));
-        const direction = typeof params?.direction === "string" ? params.direction : "DOWN";
-        const nodeSpacing = typeof params?.nodeSpacing === "number" ? params.nodeSpacing : 60;
-        const layerSpacing = typeof params?.layerSpacing === "number" ? params.layerSpacing : 80;
         const layoutOptions: Record<string, string> = {
             "elk.algorithm": this.elkAlgorithmName,
             "elk.direction": direction,
@@ -167,7 +192,7 @@ export class ElkLayoutAlgorithm implements LayoutAlgorithm {
             "elk.spacing.nodeNode": String(nodeSpacing),
             "elk.layered.spacing.nodeNodeBetweenLayers": String(layerSpacing),
             "elk.stress.desiredEdgeLength": String(nodeSpacing + layerSpacing),
-            "elk.padding": "[top=40,left=20,bottom=20,right=20]"
+            "elk.padding": formatElkPadding(DEFAULT_CONTAINER_PADDING)
         };
         if (this.elkAlgorithmName === "mrtree") {
             layoutOptions["elk.mrtree.edgeRoutingMode"] =
