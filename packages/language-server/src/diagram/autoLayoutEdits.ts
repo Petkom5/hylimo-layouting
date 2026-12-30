@@ -46,6 +46,15 @@ export async function computeAutoLayoutEdits(
         routeEdges
     });
     const round = (v: number): number => SharedSettings.roundToTranslationPrecision(settings, v);
+    const roundPos = (v: number): number => {
+        const rounded =
+            settings.axisAlignedPosPrecision != undefined
+                ? SharedSettings.roundToAxisAlignedPosPrecision(settings, v)
+                : Math.round(v * 1000) / 1000;
+        const clamped = Math.max(-1, Math.min(1, rounded));
+        const clean = Number(clamped.toFixed(6));
+        return clean === 0 ? 0 : clean;
+    };
 
     const plannedMoves: { nodeId: string; editTargetId: string; netDx: number; netDy: number }[] = [];
     const plannedById = new Map<string, { netDx: number; netDy: number }>();
@@ -245,13 +254,22 @@ export async function computeAutoLayoutEdits(
                 sourceNode.parentId != undefined && sourceNode.parentId === targetNode.parentId
                     ? (absPositions.get(sourceNode.parentId) ?? Point.ORIGIN)
                     : Point.ORIGIN;
+           
+            const sourceAbs = absPositions.get(sourceNode.id) ?? Point.ORIGIN;
+            const targetAbs = absPositions.get(targetNode.id) ?? Point.ORIGIN;
+            const sameParent = sourceNode.parentId === targetNode.parentId;
             const path = formatConnectionPath(
                 waypoints,
                 sourceResolved.element,
-                { x: sourceResolved.absPos.x - lca.x, y: sourceResolved.absPos.y - lca.y },
+                { x: sourceAbs.x - lca.x, y: sourceAbs.y - lca.y },
                 targetResolved.element,
-                { x: targetResolved.absPos.x - lca.x, y: targetResolved.absPos.y - lca.y },
-                round
+                { x: targetAbs.x - lca.x, y: targetAbs.y - lca.y },
+                round,
+                roundPos,
+                {
+                    allowSourceRelative: sameParent || sourceNode.parentId == undefined,
+                    allowTargetRelative: sameParent || targetNode.parentId == undefined
+                }
             );
             if (path != undefined) {
                 usedEdgeRanges.add(rangeKey);

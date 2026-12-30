@@ -26,6 +26,7 @@ export * from "./algorithms/dagreLayout.js";
 export * from "./algorithms/elkLayout.js";
 export * from "./algorithms/graphvizLayout.js";
 export * from "./algorithms/webcolaLayout.js";
+export * from "./connectionPath.js";
 export * from "./postProcess.js";
 export * from "./registry.js";
 export * from "./types.js";
@@ -265,27 +266,4 @@ export function projectPointOntoElementOutline(point: Point, element: CanvasElem
     );
     const pos = LineEngine.DEFAULT.projectPoint(point, { line: element.outline, transform }, 0).pos;
     return (Math.round(pos * 1000) / 1000) % 1;
-}
-
-/**
- * Formats waypoints into a HyLiMo `over` path expression using the source/target element outlines.
- */
-export function formatConnectionPath(
-    waypoints: Point[],
-    source: CanvasElement,
-    sourceTopLeft: Point,
-    target: CanvasElement,
-    targetTopLeft: Point,
-    roundCoord: (value: number) => number = Math.round
-): string | undefined {
-    if (waypoints.length < 2) {
-        return undefined;
-    }
-    const startPos = projectPointOntoElementOutline(waypoints[0], source, sourceTopLeft);
-    const endPos = projectPointOntoElementOutline(waypoints[waypoints.length - 1], target, targetTopLeft);
-    const bends = waypoints
-        .slice(1, -1)
-        .map((p) => `.line(apos(${roundCoord(p.x)}, ${roundCoord(p.y)}))`)
-        .join("");
-    return `start(${startPos})${bends}.line(end(${endPos}))`;
 }
